@@ -1,0 +1,294 @@
+# c-project
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define MAX_SEATS 50
+#define FILE_NAME "tickets.dat"
+#define MAX_BOOKING 5  // Max passengers per booking
+
+typedef struct {
+    char name[50];
+    int age;
+    char gender[10];
+    char category[10]; // Adult or Child
+    char mobile[15];
+    char adhar[20];
+    char address[100];
+    int seatNo;
+    char trainName[50];
+    char from[50];
+    char to[50];
+    char departureTime[10];
+    char arrivalTime[10];
+    float distance;
+    float farePerKm;
+    char journeyDate[20];
+    char bookingDate[20];
+    float totalFare;
+    int cancelled;
+} Passenger;
+
+typedef struct {
+    char trainName[50];
+    char from[50];
+    char to[50];
+    float distance;
+    char departureTime[10];
+    char arrivalTime[10];
+    float farePerKm;
+    int availableSeats;
+} Train;
+
+Train trains[] = {
+    {"SHATRABADHI SUPERFAST  EXPRESS", "Chennai", "Delhi", 2200.0, "08:00", "06:30", 1.5, MAX_SEATS},
+    {"MUMBAI EXPRESS", "Mumbai", "Pune", 380.0, "07:00", "09:30", 1.2, MAX_SEATS},
+    {"DELTA EXPRESS", "Karnataka", "Delhi", 1500.0, "16:00", "11:00", 1.6, MAX_SEATS},
+    {"PALLAVAN EXPRESS", "Chennai", "Madurai", 490.0, "10:00", "15:00", 1.3, MAX_SEATS},
+    {"VANDE BHARAT SUPERFAST EXPRESS", "kanyakumari", "Hyderabad", 3500.0, "09:00", "14:30", 1.8, MAX_SEATS}
+};
+
+// Function Declarations
+void saveTicket(Passenger p);
+void updateSeatAvailability(char trainName[], int change);
+void viewSeatAvailability();
+void printBill(Passenger p[], int n);
+void bookTicket();
+void viewTicket();
+void cancelTicket();
+
+// Save passenger data
+void saveTicket(Passenger p) {
+    FILE *fp = fopen(FILE_NAME, "ab");
+    if (!fp) {
+        printf("Error saving ticket!\n");
+        return;
+    }
+    fwrite(&p, sizeof(Passenger), 1, fp);
+    fclose(fp);
+}
+
+// Update seats
+void updateSeatAvailability(char trainName[], int change) {
+    for (int i = 0; i < 5; i++) {
+        if (strcmp(trains[i].trainName, trainName) == 0) {
+            trains[i].availableSeats += change;
+            if (trains[i].availableSeats < 0)
+                trains[i].availableSeats = 0;
+            if (trains[i].availableSeats > MAX_SEATS)
+                trains[i].availableSeats = MAX_SEATS;
+        }
+    }
+}
+
+// View seat status
+void viewSeatAvailability() {
+    printf("\n========== TRAIN SEAT AVAILABILITY ==========\n");
+    printf("%-3s %-25s %-12s %-12s %-10s\n", "No", "Train Name", "From", "To", "Seats Left");
+    printf("------------------------------------------------------------\n");
+    for (int i = 0; i < 5; i++)
+        printf("%-3d %-25s %-12s %-12s %-10d\n",
+               i + 1, trains[i].trainName, trains[i].from, trains[i].to, trains[i].availableSeats);
+    printf("------------------------------------------------------------\n");
+}
+
+// Print a single bill for all passengers
+void printBill(Passenger p[], int n) {
+    float grandTotal = 0.0;
+    printf("\n\n==================== INDIAN RAILWAYS ====================\n");
+    printf("Train Name      : %s\n", p[0].trainName);
+    printf("Route           : %s ➜ %s\n", p[0].from, p[0].to);
+    printf("Departure Time  : %s\tArrival Time: %s\n", p[0].departureTime, p[0].arrivalTime);
+    printf("Journey Date    : %s\n", p[0].journeyDate);
+    printf("Booking Date    : %s\n", p[0].bookingDate);
+    printf("Distance        : %.1f km\n", p[0].distance);
+    printf("----------------------------------------------------------\n");
+    printf("No | Passenger Name       | Cat.  | Gender | Age | Seat | Fare (₹)\n");
+    printf("----------------------------------------------------------\n");
+
+    for (int i = 0; i < n; i++) {
+        printf("%-3d| %-22s | %-6s| %-7s| %-4d| %-5d| %-8.2f\n",
+               i + 1, p[i].name, p[i].category, p[i].gender,
+               p[i].age, p[i].seatNo, p[i].totalFare);
+        grandTotal += p[i].totalFare;
+    }
+
+    printf("----------------------------------------------------------\n");
+    printf("TOTAL AMOUNT (₹): %.2f\n", grandTotal);
+    printf("==========================================================\n");
+    printf("Thank you for booking with Indian Railways!\n");
+}
+
+// Booking function
+void bookTicket() {
+    int trainChoice, numPassengers;
+    Passenger passengers[MAX_BOOKING];
+    time_t now;
+    struct tm *t;
+    char bookingDate[20];
+
+    time(&now);
+    t = localtime(&now);
+    strftime(bookingDate, sizeof(bookingDate), "%d-%m-%Y", t);
+
+    viewSeatAvailability();
+
+    printf("Enter your train choice (1-5): ");
+    scanf("%d", &trainChoice);
+
+    if (trainChoice < 1 || trainChoice > 5) {
+        printf("Invalid train choice!\n");
+        return;
+    }
+
+    Train selectedTrain = trains[trainChoice - 1];
+
+    if (selectedTrain.availableSeats <= 0) {
+        printf("❌ No seats available on this train!\n");
+        return;
+    }
+
+    printf("Enter number of passengers (1-%d): ", MAX_BOOKING);
+    scanf("%d", &numPassengers);
+    if (numPassengers < 1 || numPassengers > MAX_BOOKING) {
+        printf("Invalid passenger count!\n");
+        return;
+    }
+    if (selectedTrain.availableSeats < numPassengers) {
+        printf("Only %d seats left on %s.\n", selectedTrain.availableSeats, selectedTrain.trainName);
+        return;
+    }
+
+    printf("Enter date of journey (DD-MM-YYYY): ");
+    scanf("%s", passengers[0].journeyDate);
+
+    for (int i = 0; i < numPassengers; i++) {
+        printf("\n--- Passenger %d Details ---\n", i + 1);
+        printf("Full Name: ");
+        scanf(" %[^\n]", passengers[i].name);
+        printf("Gender (Male/Female): ");
+        scanf("%s", passengers[i].gender);
+        printf("Age: ");
+        scanf("%d", &passengers[i].age);
+        printf("Category (Adult/Child): ");
+        scanf("%s", passengers[i].category);
+        printf("Mobile Number: ");
+        scanf("%s", passengers[i].mobile);
+        printf("Aadhaar Number: ");
+        scanf("%s", passengers[i].adhar);
+        printf("Address: ");
+        scanf(" %[^\n]", passengers[i].address);
+
+        strcpy(passengers[i].trainName, selectedTrain.trainName);
+        strcpy(passengers[i].from, selectedTrain.from);
+        strcpy(passengers[i].to, selectedTrain.to);
+        strcpy(passengers[i].departureTime, selectedTrain.departureTime);
+        strcpy(passengers[i].arrivalTime, selectedTrain.arrivalTime);
+        passengers[i].distance = selectedTrain.distance;
+        passengers[i].farePerKm = selectedTrain.farePerKm;
+        strcpy(passengers[i].bookingDate, bookingDate);
+        strcpy(passengers[i].journeyDate, passengers[0].journeyDate);
+
+        passengers[i].seatNo = (MAX_SEATS - selectedTrain.availableSeats + (i + 1));
+
+        // Fare calculation + child discount
+        float baseFare = passengers[i].distance * passengers[i].farePerKm;
+        if (strcasecmp(passengers[i].category, "Child") == 0)
+            baseFare *= 0.5; // 50% discount
+        passengers[i].totalFare = baseFare;
+        passengers[i].cancelled = 0;
+
+        saveTicket(passengers[i]);
+    }
+
+    updateSeatAvailability(passengers[0].trainName, -numPassengers);
+
+    // Print single combined bill
+    printBill(passengers, numPassengers);
+}
+
+// View ticket
+void viewTicket() {
+    char adhar[20];
+    int found = 0;
+    Passenger p;
+    FILE *fp = fopen(FILE_NAME, "rb");
+    if (!fp) {
+        printf("No tickets found!\n");
+        return;
+    }
+    printf("Enter Aadhaar number to view ticket: ");
+    scanf("%s", adhar);
+    while (fread(&p, sizeof(Passenger), 1, fp)) {
+        if (strcmp(p.adhar, adhar) == 0) {
+            printBill(&p, 1);
+            found = 1;
+        }
+    }
+    fclose(fp);
+    if (!found)
+        printf("No ticket found for Aadhaar %s\n", adhar);
+}
+
+// Cancel ticket
+void cancelTicket() {
+    char adhar[20];
+    int found = 0;
+    Passenger p;
+    FILE *fp = fopen(FILE_NAME, "rb");
+    FILE *temp = fopen("temp.dat", "wb");
+    if (!fp || !temp) {
+        printf("Error accessing files!\n");
+        return;
+    }
+
+    printf("Enter Aadhaar number to cancel ticket: ");
+    scanf("%s", adhar);
+
+    while (fread(&p, sizeof(Passenger), 1, fp)) {
+        if (strcmp(p.adhar, adhar) == 0 && !p.cancelled) {
+            p.cancelled = 1;
+            updateSeatAvailability(p.trainName, +1);
+            printf("\n✅ Ticket for %s (Aadhaar: %s) CANCELLED successfully!\n", p.name, p.adhar);
+            found = 1;
+        }
+        fwrite(&p, sizeof(Passenger), 1, temp);
+    }
+
+    fclose(fp);
+    fclose(temp);
+    remove(FILE_NAME);
+    rename("temp.dat", FILE_NAME);
+
+    if (!found)
+        printf("No active ticket found for Aadhaar %s\n", adhar);
+}
+
+// Main menu
+int main() {
+    int choice;
+    srand(time(NULL));
+
+    while (1) {
+        printf("\n================ INDIAN RAILWAYS BOOKING SYSTEM ================\n");
+        printf("1. View Seat Availability\n");
+        printf("2. Book Ticket\n");
+        printf("3. View Ticket\n");
+        printf("4. Cancel Ticket\n");
+        printf("5. Exit\n");
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+            case 1: viewSeatAvailability(); break;
+            case 2: bookTicket(); break;
+            case 3: viewTicket(); break;
+            case 4: cancelTicket(); break;
+            case 5: printf("Thank you for using Indian Railways!\n"); exit(0);
+            default: printf("Invalid choice! Try again.\n");
+        }
+    }
+    return 0;
+}
+
